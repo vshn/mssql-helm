@@ -9,3 +9,6 @@ env:
   ACCEPT_EULA: "Y"          # SQL Server refuses to start without "Y"
   MSSQL_PID: "Developer"    # free, full-featured, NOT licensed for production
   MSSQL_ENABLE_HADR: "1"    # AG plumbing enabled; harmless single-instance
+
+openShift:
+  enabled: true
