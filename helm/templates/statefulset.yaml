@@ -1,0 +1,107 @@
+{{- /* PoC chart, hardcoded by design: names/labels/resources/probes/
+securityContext are literals; only values.yaml inputs + the release
+namespace are templated. No StorageClass — the cluster default is used.
+(OpenShift securityContext variant REMOVED from the chart; the OCP finding
+lives in docs/RESEARCH.md + notes/T2.md.) */ -}}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mssql
+  labels:
+    app.kubernetes.io/name: mssql
+spec:
+  replicas: 1
+  serviceName: mssql-headless
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mssql
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mssql
+    spec:
+      # 180s grace lets an active instance finish its checkpoint/shutdown
+      # path (notes/T3.md, T5.md); exec probes are live-tuned timings
+      # (startup 5 min window for cold start, slow liveness to avoid
+      # restart storms — notes/T2.md).
+      terminationGracePeriodSeconds: 180
+      securityContext:
+        fsGroup: 10001
+        runAsUser: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        runAsNonRoot: true
+      containers:
+        - name: mssql
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}@{{ .Values.image.digest }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: mssql
+              containerPort: 1433
+              protocol: TCP
+          securityContext:
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            seccompProfile:
+              type: RuntimeDefault
+          env:
+            {{- range $k, $v := .Values.env }}
+            - name: {{ $k }}
+              value: {{ $v | quote }}
+            {{- end }}
+            - name: MSSQL_SA_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mssql
+                  key: MSSQL_SA_PASSWORD
+          startupProbe:
+            exec:
+              command:
+                - /bin/bash
+                - "-c"
+                - '/opt/mssql-tools18/bin/sqlcmd -S localhost,1433 -U sa -P "$MSSQL_SA_PASSWORD" -N -C -b -Q "SELECT 1"'
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+            successThreshold: 1
+          readinessProbe:
+            exec:
+              command:
+                - /bin/bash
+                - "-c"
+                - '/opt/mssql-tools18/bin/sqlcmd -S localhost,1433 -U sa -P "$MSSQL_SA_PASSWORD" -N -C -b -Q "SELECT 1"'
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+            successThreshold: 1
+          livenessProbe:
+            exec:
+              command:
+                - /bin/bash
+                - "-c"
+                - '/opt/mssql-tools18/bin/sqlcmd -S localhost,1433 -U sa -P "$MSSQL_SA_PASSWORD" -N -C -b -Q "SELECT 1"'
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 10
+            successThreshold: 1
+          resources:
+            requests:
+              cpu: "2"
+              memory: 2Gi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          volumeMounts:
+            - name: mssql
+              mountPath: /var/opt/mssql
+  volumeClaimTemplates:
+    # NOTE: no metadata.labels on these templates. helm 4 client-side apply
+    # rejected them in practice during T2, while raw server-side apply
+    # accepts them — kept out for now, revisit as a follow-up.
+    - metadata:
+        name: mssql
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 8Gi

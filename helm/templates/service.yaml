@@ -1,0 +1,37 @@
+{{- /* Client service: SQL Server TDS endpoint for applications/tests.
+Fully hardcoded: ClusterIP:1433 (expose via kubectl patch if needed —
+hack/expose-demo.sh). */ -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: mssql
+  labels:
+    app.kubernetes.io/name: mssql
+spec:
+  type: ClusterIP
+  ports:
+    - name: mssql
+      port: 1433
+      targetPort: mssql
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: mssql
+---
+{{/* Headless service: stable per-pod DNS (StatefulSet serviceName). */}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: mssql-headless
+  labels:
+    app.kubernetes.io/name: mssql
+spec:
+  clusterIP: None
+  # Endpoints published even while pods are not Ready.
+  publishNotReadyAddresses: true
+  ports:
+    - name: mssql
+      port: 1433
+      targetPort: mssql
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: mssql
