@@ -1,0 +1,60 @@
+{{- if .Values.adminer.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mssql-adminer
+  labels:
+    app.kubernetes.io/name: mssql-adminer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mssql-adminer
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mssql-adminer
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: adminer
+          image: "{{ .Values.adminer.image.repository }}:{{ .Values.adminer.image.tag }}@{{ .Values.adminer.image.digest }}"
+          imagePullPolicy: {{ .Values.adminer.image.pullPolicy }}
+          ports:
+            - name: adminer
+              containerPort: 8080
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          env:
+            - name: ADMINER_DEFAULT_SERVER
+              value: mssql
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: adminer
+  labels:
+    app.kubernetes.io/name: mssql-adminer
+spec:
+  type: ClusterIP
+  ports:
+    - name: adminer
+      port: 8080
+      targetPort: adminer
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: mssql-adminer
+{{- end }}

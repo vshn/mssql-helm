@@ -12,3 +12,12 @@ env:
 
 openShift:
   enabled: true
+
+adminer:
+  enabled: true
+  image:
+    repository: docker.io/library/adminer
+    # renovate: datasource=docker depName=adminer
+    tag: "6.3.2"
+    digest: "sha256:e015fdd6b4fbe785851f034c5fa1455faa44cfea66904580cc101a9a24b918e1"
+    pullPolicy: IfNotPresent
