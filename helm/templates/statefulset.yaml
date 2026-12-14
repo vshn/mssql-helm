@@ -19,6 +19,13 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: mssql
+        {{- if .Values.backup.enabled }}
+        app.kubernetes.io/part-of: mssql-k8up
+      annotations:
+        k8up.io/backupcommand: /bin/bash /scripts/backup.sh
+        {{- end }}
+
+
     spec:
       # 180s grace lets an active instance finish its checkpoint/shutdown
       # path (notes/T3.md, T5.md); exec probes are live-tuned timings
@@ -93,6 +100,20 @@ spec:
           volumeMounts:
             - name: mssql
               mountPath: /var/opt/mssql
+            {{- if .Values.backup.enabled }}
+            - name: backup
+              mountPath: /var/opt/mssql/backup
+            - name: backup-script
+              mountPath: /scripts/backup.sh
+          volumes:
+            - name: backup
+              persistentVolumeClaim:
+                claimName: mssql
+            - name: backup-script
+              configMap:
+                name: mssql-backup
+                defaultMode: 0555
+            {{- end }}
   volumeClaimTemplates:
     # NOTE: no metadata.labels on these templates. helm 4 client-side apply
     # rejected them in practice during T2, while raw server-side apply

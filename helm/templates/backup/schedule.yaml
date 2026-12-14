@@ -1,0 +1,41 @@
+{{- if .Values.backup.enabled }}
+apiVersion: k8up.io/v1
+kind: Schedule
+metadata:
+  name: mssql-backup
+  labels:
+    app.kubernetes.io/name: mssql-backup
+spec:
+  backup:
+    schedule: {{ .Values.backup.schedules.backup | quote }}
+    failedJobsHistoryLimit: 1
+    successfulJobsHistoryLimit: 1
+    labelSelectors:
+      - matchLabels:
+          app.kubernetes.io/part-of: mssql-backup
+  check:
+    schedule: {{ .Values.backup.schedules.check | quote }}
+    failedJobsHistoryLimit: 1
+    successfulJobsHistoryLimit: 1
+  prune:
+    schedule: {{ .Values.backup.schedules.prune | quote }}
+    retention:
+      keepDaily: {{ .Values.backup.retention.keepDaily }}
+      keepWeekly: {{ .Values.backup.retention.keepWeekly }}
+      keepMonthly: {{ .Values.backup.retention.keepMonthly }}
+    failedJobsHistoryLimit: 1
+    successfulJobsHistoryLimit: 1
+  backend:
+    repoPasswordSecretRef:
+      key: password
+      name: mssql-backup
+    s3:
+      endpointSecretKey: ENDPOINT
+      bucketSecretKey: BUCKET_NAME
+      accessKeyIDSecretRef:
+        name: k8up-repo
+        key: AWS_ACCESS_KEY_ID
+      secretAccessKeySecretRef:
+        name: k8up-repo
+        key: AWS_SECRET_ACCESS_KEY
+{{- end }}

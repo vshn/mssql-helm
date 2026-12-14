@@ -1,0 +1,29 @@
+{{- if .Values.backup.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mssql-backup
+  labels:
+    app.kubernetes.io/name: mssql-backup
+data:
+  backup.sh: |
+    set -euo pipefail
+    SERVER='mssql.{{ .Release.Namespace }}.svc.cluster.local'
+    SC=(/opt/mssql-tools18/bin/sqlcmd -S "$SERVER" -U sa -P "$MSSQL_SA_PASSWORD" -N -C -b)
+    BACKUP_DIR=/var/opt/mssql/backup
+    mkdir -p "$BACKUP_DIR"
+    find "$BACKUP_DIR" -name '*.bak' -delete
+    # empty database list = all ONLINE user DBs
+    DBS=($("${SC[@]}" -h -1 -Q "SET NOCOUNT ON; SELECT name FROM sys.databases WHERE database_id > 4 AND state = 0" | tr -d '\r' | grep -v '^$' || true))
+    if [ "${#DBS[@]}" -eq 0 ]; then
+      echo "no user databases found; nothing to back up" >&2
+      exit 0
+    fi
+    for db in "${DBS[@]}"; do
+      FILE="$BACKUP_DIR/$db.bak"
+      echo "backing up [$db] -> $FILE" >&2
+      "${SC[@]}" -Q "BACKUP DATABASE [$db] TO DISK = '$FILE' WITH CHECKSUM, COMPRESSION, STATS = 10" >&2
+    done
+    echo "backup complete; .bak files on the PVC:" >&2
+    ls -l "$BACKUP_DIR" >&2
+{{- end }}
