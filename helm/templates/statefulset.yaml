@@ -26,10 +26,6 @@ spec:
       # restart storms — notes/T2.md).
       terminationGracePeriodSeconds: 180
       securityContext:
-        {{- if not .Values.openShift.enabled }}
-        fsGroup: 10001
-        runAsUser: 10001
-        {{- end }}
         fsGroupChangePolicy: OnRootMismatch
         runAsNonRoot: true
       containers:
@@ -41,9 +37,6 @@ spec:
               containerPort: 1433
               protocol: TCP
           securityContext:
-            {{- if not .Values.openShift.enabled }}
-            runAsUser: 10001
-            {{- end }}
             capabilities:
               add:
                 - NET_BIND_SERVICE
